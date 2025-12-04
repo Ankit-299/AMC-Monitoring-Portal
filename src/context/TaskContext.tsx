@@ -1,100 +1,119 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { Task, TaskCategory, TaskStatus, Notification, Remark, IncidentReport } from "@/types";
+import {
+  Task,
+  TaskCategory,
+  TaskStatus,
+  Notification,
+  Remark,
+  IncidentReport,
+} from "@/types";
 import { useAuth } from "@/context/AuthContext";
-import { isBackendAvailable } from "@/config/mockMode";
 import { mockDataService } from "@/services/mockDataService";
 import { getDefaultDueDate } from "@/utils/dateUtils";
 
+// ==============================
+// CONTEXT TYPE
+// ==============================
 interface TaskContextType {
   tasks: Task[];
   notifications: Notification[];
   remarks: Remark[];
   incidentReports: IncidentReport[];
   isLoading: boolean;
+
   createTask: (taskData: Partial<Task>) => void;
   updateTaskStatus: (
     taskId: string,
     status: TaskStatus,
     remarks?: string,
-    actualTime?: number,
+    actualTime?: number
   ) => void;
+
   assignTask: (taskId: string, userId: string) => void;
   addRemark: (remark: Partial<Remark>) => void;
   respondToRemark: (remarkId: string, response: string) => void;
+
   markNotificationRead: (notificationId: string) => void;
   addNotification: (notification: Notification) => void;
+
   addIncidentReport: (incident: Partial<IncidentReport>) => void;
-  updateIncidentStatus: (incidentId: string, status: IncidentReport['status'], resolution?: string) => void;
+  updateIncidentStatus: (
+    incidentId: string,
+    status: IncidentReport["status"],
+    resolution?: string
+  ) => void;
+
   getTasksByCategory: (category: TaskCategory) => Task[];
   getTasksByUser: (userId: string) => Task[];
   getUnreadNotifications: (userId: string) => Notification[];
+
   refreshData: () => void;
 }
 
 const TaskContext = createContext<TaskContextType | undefined>(undefined);
 
+// ==============================
+// PROVIDER
+// ==============================
 export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const { user, isOnline } = useAuth();
+  const { user } = useAuth();
+
   const [tasks, setTasks] = useState<Task[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [remarks, setRemarks] = useState<Remark[]>([]);
   const [incidentReports, setIncidentReports] = useState<IncidentReport[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Load data from localStorage/mock data on mount
+  // LOAD DATA
   useEffect(() => {
     loadData();
   }, []);
 
-  // Save data to localStorage whenever it changes
+  // SAVE TO STORAGE
   useEffect(() => {
-    if (tasks.length > 0) {
-      mockDataService.saveTasks(tasks);
-    }
+    if (tasks.length > 0) mockDataService.saveTasks(tasks);
   }, [tasks]);
 
   useEffect(() => {
-    if (notifications.length > 0) {
+    if (notifications.length > 0)
       mockDataService.saveNotifications(notifications);
-    }
   }, [notifications]);
 
   useEffect(() => {
-    if (remarks.length > 0) {
-      mockDataService.saveRemarks(remarks);
-    }
+    if (remarks.length > 0) mockDataService.saveRemarks(remarks);
   }, [remarks]);
 
   useEffect(() => {
-    if (incidentReports.length > 0) {
+    if (incidentReports.length > 0)
       mockDataService.saveIncidentReports(incidentReports);
-    }
   }, [incidentReports]);
 
-  const loadData = async () => {
+  // ==============================
+  // LOAD DATA FUNCTION
+  // ==============================
+  const loadData = () => {
     setIsLoading(true);
-    try {
-      // Always use mock data for now since backend is not available
-      const tasksData = mockDataService.getTasks();
-      const notificationsData = mockDataService.getNotifications();
-      const remarksData = mockDataService.getRemarks();
-      const incidentsData = mockDataService.getIncidentReports();
 
-      setTasks(tasksData);
-      setNotifications(notificationsData);
-      setRemarks(remarksData);
-      setIncidentReports(incidentsData);
+    try {
+      setTasks(mockDataService.getTasks());
+      setNotifications(mockDataService.getNotifications());
+      setRemarks(mockDataService.getRemarks());
+      setIncidentReports(mockDataService.getIncidentReports());
     } catch (error) {
-      console.error("Failed to load data:", error);
+      console.error("Data Load Failed:", error);
     } finally {
       setIsLoading(false);
     }
   };
 
+  // ==============================
+  // CREATE TASK
+  // ==============================
   const createTask = (taskData: Partial<Task>) => {
     const category = taskData.category || "daily";
+
     const defaultDueDate =
       taskData.dueDate || getDefaultDueDate(category).toISOString();
 
@@ -102,10 +121,11 @@ export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({
       id: `task-${Date.now()}`,
       title: taskData.title || "",
       description: taskData.description || "",
-      category: category,
+      category: category, // 💥 FIXED
       status: "pending",
       priority: taskData.priority || "medium",
-      assignedBy: taskData.assignedBy || user?.id || "1",
+      assignedBy: user?.id || "1",
+      assignedTo: taskData.assignedTo || "",
       dueDate: defaultDueDate,
       createdAt: new Date().toISOString(),
       estimatedTime: taskData.estimatedTime || 30,
@@ -114,7 +134,7 @@ export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({
 
     setTasks((prev) => [...prev, newTask]);
 
-    // Create notification for assigned user
+    // Notify assigned user
     if (newTask.assignedTo) {
       const notification: Notification = {
         id: `notif-${Date.now()}`,
@@ -126,15 +146,19 @@ export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({
         read: false,
         createdAt: new Date().toISOString(),
       };
+
       setNotifications((prev) => [...prev, notification]);
     }
   };
 
+  // ==============================
+  // UPDATE TASK STATUS
+  // ==============================
   const updateTaskStatus = (
     taskId: string,
     status: TaskStatus,
     remarksText?: string,
-    actualTime?: number,
+    actualTime?: number
   ) => {
     setTasks((prev) =>
       prev.map((task) =>
@@ -149,35 +173,37 @@ export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({
               remarks: remarksText,
               actualTime,
             }
-          : task,
-      ),
+          : task
+      )
     );
 
-    // If remarks are provided and status is in-progress, create a remark object
     if (remarksText && status === "in-progress") {
       const task = tasks.find((t) => t.id === taskId);
       if (task) {
         const newRemark: Remark = {
           id: `remark-${Date.now()}`,
           userId: task.assignedTo || user?.id || "",
-          taskId: taskId,
+          taskId,
           message: remarksText,
           type: "feedback",
           createdAt: new Date().toISOString(),
         };
+
         setRemarks((prev) => [...prev, newRemark]);
       }
     }
   };
 
+  // ==============================
+  // ASSIGN TASK
+  // ==============================
   const assignTask = (taskId: string, userId: string) => {
     setTasks((prev) =>
       prev.map((task) =>
-        task.id === taskId ? { ...task, assignedTo: userId } : task,
-      ),
+        task.id === taskId ? { ...task, assignedTo: userId } : task
+      )
     );
 
-    // Create notification for assigned user
     const task = tasks.find((t) => t.id === taskId);
     if (task) {
       const notification: Notification = {
@@ -190,10 +216,14 @@ export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({
         read: false,
         createdAt: new Date().toISOString(),
       };
+
       setNotifications((prev) => [...prev, notification]);
     }
   };
 
+  // ==============================
+  // REMARKS
+  // ==============================
   const addRemark = (remarkData: Partial<Remark>) => {
     const newRemark: Remark = {
       id: `remark-${Date.now()}`,
@@ -209,23 +239,22 @@ export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const respondToRemark = (remarkId: string, response: string) => {
     setRemarks((prev) =>
-      prev.map((remark) =>
-        remark.id === remarkId
-          ? {
-              ...remark,
-              adminResponse: response,
-              respondedAt: new Date().toISOString(),
-            }
-          : remark,
-      ),
+      prev.map((r) =>
+        r.id === remarkId
+          ? { ...r, adminResponse: response, respondedAt: new Date().toISOString() }
+          : r
+      )
     );
   };
 
+  // ==============================
+  // NOTIFICATIONS
+  // ==============================
   const markNotificationRead = (notificationId: string) => {
     setNotifications((prev) =>
       prev.map((notif) =>
-        notif.id === notificationId ? { ...notif, read: true } : notif,
-      ),
+        notif.id === notificationId ? { ...notif, read: true } : notif
+      )
     );
   };
 
@@ -233,6 +262,9 @@ export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({
     setNotifications((prev) => [...prev, notification]);
   };
 
+  // ==============================
+  // INCIDENT REPORTS
+  // ==============================
   const addIncidentReport = (incident: Partial<IncidentReport>) => {
     const newIncident: IncidentReport = {
       id: `incident-${Date.now()}`,
@@ -249,37 +281,31 @@ export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({
     setIncidentReports((prev) => [...prev, newIncident]);
   };
 
-  const updateIncidentStatus = (incidentId: string, status: IncidentReport['status'], resolution?: string) => {
+  const updateIncidentStatus = (
+    incidentId: string,
+    status: IncidentReport["status"],
+    resolution?: string
+  ) => {
     setIncidentReports((prev) =>
       prev.map((incident) =>
-        incident.id === incidentId
-          ? {
-              ...incident,
-              status,
-              resolution,
-            }
-          : incident,
-      ),
+        incident.id === incidentId ? { ...incident, status, resolution } : incident
+      )
     );
   };
 
-  const getTasksByCategory = (category: TaskCategory) => {
-    return tasks.filter((task) => task.category === category);
-  };
+  // ==============================
+  // HELPERS
+  // ==============================
+  const getTasksByCategory = (category: TaskCategory) =>
+    tasks.filter((t) => t.category === category);
 
-  const getTasksByUser = (userId: string) => {
-    return tasks.filter((task) => task.assignedTo === userId);
-  };
+  const getTasksByUser = (userId: string) =>
+    tasks.filter((task) => task.assignedTo === userId);
 
-  const getUnreadNotifications = (userId: string) => {
-    return notifications.filter(
-      (notif) => notif.userId === userId && !notif.read,
-    );
-  };
+  const getUnreadNotifications = (userId: string) =>
+    notifications.filter((n) => n.userId === userId && !n.read);
 
-  const refreshData = () => {
-    loadData();
-  };
+  const refreshData = () => loadData();
 
   return (
     <TaskContext.Provider
@@ -311,8 +337,7 @@ export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({
 
 export const useTask = () => {
   const context = useContext(TaskContext);
-  if (context === undefined) {
+  if (!context)
     throw new Error("useTask must be used within a TaskProvider");
-  }
   return context;
 };

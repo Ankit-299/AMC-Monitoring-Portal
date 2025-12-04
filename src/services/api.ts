@@ -1,20 +1,35 @@
-// API Configuration and base utilities
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:3001/api";
+// ------------------------------
+// 🔥 API BASE URL (FINAL & CORRECT)
+// ------------------------------
+export const API_BASE_URL = "http://localhost:5000/api";
 
-// Request configuration
+// ------------------------------
+// Request config
+// ------------------------------
 interface RequestConfig extends RequestInit {
   timeout?: number;
 }
 
-// Custom fetch wrapper with error handling and auth
+// ------------------------------
+// Custom fetch wrapper
+// ------------------------------
+export class ApiError extends Error {
+  constructor(
+    public message: string,
+    public status: number,
+    public data?: any,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 const apiRequest = async <T>(
   endpoint: string,
   config: RequestConfig = {},
 ): Promise<T> => {
   const { timeout = 10000, ...fetchConfig } = config;
 
-  // Get auth token from localStorage
   const user = localStorage.getItem("user");
   const token = user ? JSON.parse(user).token : null;
 
@@ -39,17 +54,13 @@ const apiRequest = async <T>(
     clearTimeout(timeoutId);
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new ApiError(
-        errorData.message || `HTTP ${response.status}: ${response.statusText}`,
-        response.status,
-        errorData,
-      );
+      const err = await response.json().catch(() => ({}));
+      throw new ApiError(err.message || response.statusText, response.status);
     }
 
-    // Handle empty responses
-    const contentType = response.headers.get("content-type");
-    if (contentType && contentType.includes("application/json")) {
+    if (
+      response.headers.get("content-type")?.includes("application/json")
+    ) {
       return await response.json();
     }
 
@@ -57,32 +68,16 @@ const apiRequest = async <T>(
   } catch (error) {
     clearTimeout(timeoutId);
 
-    if (error instanceof Error) {
-      if (error.name === "AbortError") {
-        throw new ApiError("Request timeout", 408);
-      }
-      if (error instanceof ApiError) {
-        throw error;
-      }
+    if (error instanceof Error && error.name === "AbortError") {
+      throw new ApiError("Request timeout", 408);
     }
-
-    throw new ApiError("Network error occurred", 0, error);
+    throw error;
   }
 };
 
-// Custom error class for API errors
-export class ApiError extends Error {
-  constructor(
-    public message: string,
-    public status: number,
-    public data?: any,
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
-}
-
-// Generic API methods
+// ------------------------------
+// Generic API
+// ------------------------------
 export const api = {
   get: <T>(endpoint: string, config?: RequestConfig) =>
     apiRequest<T>(endpoint, { ...config, method: "GET" }),
@@ -91,65 +86,16 @@ export const api = {
     apiRequest<T>(endpoint, {
       ...config,
       method: "POST",
-      body: data ? JSON.stringify(data) : undefined,
+      body: JSON.stringify(data),
     }),
 
   put: <T>(endpoint: string, data?: any, config?: RequestConfig) =>
     apiRequest<T>(endpoint, {
       ...config,
       method: "PUT",
-      body: data ? JSON.stringify(data) : undefined,
-    }),
-
-  patch: <T>(endpoint: string, data?: any, config?: RequestConfig) =>
-    apiRequest<T>(endpoint, {
-      ...config,
-      method: "PATCH",
-      body: data ? JSON.stringify(data) : undefined,
+      body: JSON.stringify(data),
     }),
 
   delete: <T>(endpoint: string, config?: RequestConfig) =>
     apiRequest<T>(endpoint, { ...config, method: "DELETE" }),
-};
-
-// File upload helper
-export const uploadFile = async (
-  file: File,
-  endpoint: string,
-): Promise<any> => {
-  const user = localStorage.getItem("user");
-  const token = user ? JSON.parse(user).token : null;
-
-  const formData = new FormData();
-  formData.append("file", file);
-
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    method: "POST",
-    headers: {
-      ...(token && { Authorization: `Bearer ${token}` }),
-    },
-    body: formData,
-  });
-
-  if (!response.ok) {
-    throw new ApiError(
-      `Upload failed: ${response.statusText}`,
-      response.status,
-    );
-  }
-
-  return response.json();
-};
-
-// Health check utility
-export const healthCheck = async (): Promise<{
-  status: string;
-  timestamp: string;
-}> => {
-  try {
-    return await api.get("/health");
-  } catch (error) {
-    console.error("Health check failed:", error);
-    throw error;
-  }
 };

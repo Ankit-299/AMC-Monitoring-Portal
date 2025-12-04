@@ -141,7 +141,7 @@ export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({
   // Context methods
   const createTask = async (taskData: Partial<Task>) => {
     try {
-      await createTaskMutation.mutateAsync({
+      const result = await createTaskMutation.mutateAsync({
         title: taskData.title || "",
         description: taskData.description || "",
         category: taskData.category || "daily",
@@ -150,13 +150,14 @@ export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({
         assignedTo: taskData.assignedTo,
       });
 
-      // Track activity
+      // Track activity (generic)
       await activityService.logActivity({
         type: "task_created",
         description: `Created task: ${taskData.title || "New Task"}`,
         metadata: {
-          taskId: taskData.title || "task",
-          taskTitle: taskData.title || "New Task",
+          taskId: result?.id ?? (result as any)?._id ?? null,
+          taskTitle: taskData.title || result?.title || "New Task",
+          assignedTo: taskData.assignedTo || null,
         },
       });
     } catch (error) {
@@ -181,19 +182,31 @@ export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({
         },
       });
 
-      // Track activity based on status
+      // Track activity based on status using activityService
       if (status === "completed") {
-        await activityTracker.trackTaskCompleted(
-          taskId,
-          result.title,
-          actualTime,
-        );
+        await activityService.logActivity({
+          type: "task_completed",
+          description: `Task completed: ${result?.title || taskId}`,
+          metadata: {
+            taskId,
+            title: result?.title || null,
+            actualTime: actualTime || null,
+          },
+        });
       } else {
-        await activityTracker.logActivity(
-          "task_updated",
-          `Updated task status to ${status}`,
-          { taskId, status, remarks, actualTime },
-        );
+        await activityService.logActivity({
+          type: "task_updated",
+          description: `Updated task status to ${status} for ${result?.title || taskId}`,
+          metadata: { taskId, status, remarks, actualTime },
+        });
+      }
+
+      // Invalidate tasks so UI updates
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.tasks });
+      if (user) {
+        queryClient.invalidateQueries({
+          queryKey: QUERY_KEYS.tasksByUser(user.id),
+        });
       }
     } catch (error) {
       console.error("Failed to update task status:", error);
@@ -206,7 +219,20 @@ export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({
       const result = await assignTaskMutation.mutateAsync({ taskId, userId });
 
       // Track activity
-      await activityTracker.trackTaskAssigned(taskId, result.title, userId);
+      await activityService.logActivity({
+        type: "task_assigned",
+        description: `Task assigned: ${result?.title || taskId} -> ${userId}`,
+        metadata: { taskId, title: result?.title || null, assignedTo: userId },
+      });
+
+      // Refresh queries
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.tasks });
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.tasksByUser(userId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.unreadNotifications(userId),
+      });
     } catch (error) {
       console.error("Failed to assign task:", error);
       throw error;
@@ -222,10 +248,13 @@ export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({
       });
 
       // Track activity
-      await activityTracker.trackRemarkAdded(
-        result.id,
-        remarkData.type || "feedback",
-      );
+      await activityService.logActivity({
+        type: "remark_added",
+        description: `Remark added for task ${remarkData.taskId}`,
+        metadata: { remarkId: result?.id ?? null, type: remarkData.type },
+      });
+
+      queryClient.invalidateQueries({ queryKey: ["remarks"] });
     } catch (error) {
       console.error("Failed to add remark:", error);
       throw error;
@@ -234,13 +263,16 @@ export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const respondToRemark = async (remarkId: string, response: string) => {
     try {
-      await respondToRemarkMutation.mutateAsync({ remarkId, response });
+      const res = await respondToRemarkMutation.mutateAsync({ remarkId, response });
 
       // Track activity
-      await activityTracker.logActivity("remark_added", "Responded to remark", {
-        remarkId,
-        responseLength: response.length,
+      await activityService.logActivity({
+        type: "remark_responded" as any,
+        description: `Responded to remark ${remarkId}`,
+        metadata: { remarkId, responseLength: response.length },
       });
+
+      queryClient.invalidateQueries({ queryKey: ["remarks"] });
     } catch (error) {
       console.error("Failed to respond to remark:", error);
       throw error;
@@ -252,11 +284,14 @@ export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({
       await markNotificationReadMutation.mutateAsync(notificationId);
 
       // Track activity
-      await activityTracker.logActivity(
-        "notification_read",
-        "Marked notification as read",
-        { notificationId },
-      );
+      await activityService.logActivity({
+        type: "notification_read",
+        description: "Marked notification as read",
+        metadata: { notificationId },
+      });
+
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.notifications(user?.id || "") });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.unreadNotifications(user?.id || "") });
     } catch (error) {
       console.error("Failed to mark notification as read:", error);
       throw error;

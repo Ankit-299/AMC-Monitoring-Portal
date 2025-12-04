@@ -2,6 +2,7 @@ import React from "react";
 import { NavLink } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/utils";
+
 import {
   LayoutDashboard,
   Users,
@@ -25,111 +26,37 @@ interface NavItem {
 }
 
 const adminNavItems: NavItem[] = [
-  {
-    name: "Dashboard",
-    href: "/admin/dashboard",
-    icon: LayoutDashboard,
-    roles: ["admin"],
-  },
-  {
-    name: "User Management",
-    href: "/admin/users",
-    icon: Users,
-    roles: ["admin"],
-  },
-  {
-    name: "Task Management",
-    href: "/admin/tasks",
-    icon: ClipboardList,
-    roles: ["admin"],
-  },
-  {
-    name: "Task Monitor",
-    href: "/admin/monitor",
-    icon: Monitor,
-    roles: ["admin"],
-  },
-  {
-    name: "Reports",
-    href: "/admin/reports",
-    icon: BarChart3,
-    roles: ["admin"],
-  },
-  {
-    name: "Maintenance",
-    href: "/admin/maintenance",
-    icon: Wrench,
-    roles: ["admin"],
-  },
-  {
-    name: "Remarks",
-    href: "/admin/remarks",
-    icon: MessageSquare,
-    roles: ["admin"],
-  },
-  {
-    name: "Notifications",
-    href: "/admin/notifications",
-    icon: Bell,
-    roles: ["admin"],
-  },
-  {
-    name: "Profile",
-    href: "/admin/profile",
-    icon: User,
-    roles: ["admin"],
-  },
+  { name: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard, roles: ["admin"] },
+  { name: "User Management", href: "/admin/users", icon: Users, roles: ["admin"] },
+  { name: "Task Management", href: "/admin/tasks", icon: ClipboardList, roles: ["admin"] },
+  { name: "Task Monitor", href: "/admin/monitor", icon: Monitor, roles: ["admin"] },
+  { name: "Reports", href: "/admin/reports", icon: BarChart3, roles: ["admin"] },
+  { name: "Maintenance", href: "/admin/maintenance", icon: Wrench, roles: ["admin"] },
+  { name: "Remarks", href: "/admin/remarks", icon: MessageSquare, roles: ["admin"] },
+  { name: "Notifications", href: "/admin/notifications", icon: Bell, roles: ["admin"] },
+  { name: "Profile", href: "/admin/profile", icon: User, roles: ["admin"] },
 ];
 
 const userNavItems: NavItem[] = [
-  {
-    name: "Dashboard",
-    href: "/user/dashboard",
-    icon: LayoutDashboard,
-    roles: ["user"],
-  },
-  {
-    name: "My Tasks",
-    href: "/user/tasks",
-    icon: ClipboardList,
-    roles: ["user"],
-  },
-  {
-    name: "Task History",
-    href: "/user/history",
-    icon: History,
-    roles: ["user"],
-  },
-  {
-    name: "Remarks",
-    href: "/user/remarks",
-    icon: MessageSquare,
-    roles: ["user"],
-  },
-  {
-    name: "Notifications",
-    href: "/user/notifications",
-    icon: Bell,
-    roles: ["user"],
-  },
-  {
-    name: "Reports",
-    href: "/user/reports",
-    icon: FileText,
-    roles: ["user"],
-  },
-  {
-    name: "Profile",
-    href: "/user/profile",
-    icon: User,
-    roles: ["user"],
-  },
+  { name: "Dashboard", href: "/user/dashboard", icon: LayoutDashboard, roles: ["user"] },
+  { name: "My Tasks", href: "/user/tasks", icon: ClipboardList, roles: ["user"] },
+  { name: "Task History", href: "/user/history", icon: History, roles: ["user"] },
+  { name: "Remarks", href: "/user/remarks", icon: MessageSquare, roles: ["user"] },
+  { name: "Notifications", href: "/user/notifications", icon: Bell, roles: ["user"] },
+  { name: "Reports", href: "/user/reports", icon: FileText, roles: ["user"] },
+  { name: "Profile", href: "/user/profile", icon: User, roles: ["user"] },
 ];
 
 const Sidebar: React.FC = () => {
   const { user } = useAuth();
 
-  if (!user) return null;
+  if (!user) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-gray-50">
+        <span className="text-gray-600">Loading...</span>
+      </div>
+    );
+  }
 
   const navItems = user.role === "admin" ? adminNavItems : userNavItems;
 
@@ -156,7 +83,7 @@ const Sidebar: React.FC = () => {
                   "flex items-center px-3 py-2 text-sm font-medium rounded-md transition-colors",
                   isActive
                     ? "bg-indigo-100 text-indigo-700"
-                    : "text-gray-600 hover:bg-gray-50 hover:text-gray-900",
+                    : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                 )
               }
             >
@@ -170,19 +97,15 @@ const Sidebar: React.FC = () => {
       {/* User Info */}
       <div className="border-t border-gray-200 p-4">
         <div className="flex items-center">
-          <div className="flex-shrink-0">
-            <div className="h-10 w-10 rounded-full bg-indigo-100 flex items-center justify-center">
-              <span className="text-sm font-medium text-indigo-700">
-                {user.name
-                  .split(" ")
-                  .map((n) => n[0])
-                  .join("")}
-              </span>
-            </div>
+          <div className="h-10 w-10 rounded-full bg-indigo-100 flex items-center justify-center">
+            <span className="text-sm font-medium text-indigo-700">
+              {user.name.split(" ").map((n) => n[0]).join("")}
+            </span>
           </div>
+
           <div className="ml-3">
             <p className="text-sm font-medium text-gray-900">{user.name}</p>
-            <p className="text-xs text-gray-500">{user.post}</p>
+            <p className="text-xs text-gray-500">{user.post || "Staff"}</p>
           </div>
         </div>
       </div>

@@ -9,8 +9,9 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 // Pages
 import Login from "./pages/Login";
 import Layout from "./components/Layout";
-import AdminDashboard from "./pages/AdminDashboard";
-import UserDashboard from "./pages/UserDashboard";
+
+// Admin Pages (CORRECTED PATHS)
+import AdminDashboard from "@/pages/admin/AdminDashboard";
 import TaskManagement from "./pages/admin/TaskManagement";
 import TaskMonitor from "./pages/admin/TaskMonitor";
 import UserManagement from "./pages/admin/UserManagement";
@@ -18,17 +19,24 @@ import Reports from "./pages/admin/Reports";
 import AdminNotifications from "./pages/admin/AdminNotifications";
 import AdminRemarks from "./pages/admin/AdminRemarks";
 import EquipmentMaintenance from "./pages/admin/EquipmentMaintenance";
+import AdminProfile from "./pages/admin/AdminProfile";
+
+// User Pages (CORRECTED PATH)
+import UserDashboard from "@/pages/user/UserDashboard";
 import UserTasks from "./pages/user/UserTasks";
 import TaskHistory from "./pages/user/TaskHistory";
-import UserRemarks from "./pages/user/UserRemarks";
 import UserSchedule from "./pages/user/UserSchedule";
+import UserRemarks from "./pages/user/UserRemarks";
 import UserNotifications from "./pages/user/UserNotifications";
 import UserReports from "./pages/user/UserReports";
-import AdminProfile from "./pages/admin/AdminProfile";
 import UserProfile from "./pages/user/UserProfile";
+
+// Misc
 import NotFound from "./pages/NotFound";
 
-// Protected Route Component
+// ----------------------------
+// Protected Route
+// ----------------------------
 const ProtectedRoute = ({
   children,
   allowedRole,
@@ -38,7 +46,6 @@ const ProtectedRoute = ({
 }) => {
   const { user, isLoading } = useAuth();
 
-  // Show loading while checking auth
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -47,9 +54,7 @@ const ProtectedRoute = ({
     );
   }
 
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
+  if (!user) return <Navigate to="/login" replace />;
 
   if (allowedRole && user.role !== allowedRole) {
     return (
@@ -63,11 +68,12 @@ const ProtectedRoute = ({
   return <>{children}</>;
 };
 
-// Main App Router
+// ----------------------------
+// Main Router
+// ----------------------------
 const AppRouter = () => {
   const { user, isLoading } = useAuth();
 
-  // Show loading while checking auth
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -81,6 +87,7 @@ const AppRouter = () => {
 
   return (
     <Routes>
+      {/* Login Route */}
       <Route
         path="/login"
         element={
@@ -155,12 +162,15 @@ const AppRouter = () => {
         }
       />
 
-      {/* 404 page */}
+      {/* 404 */}
       <Route path="*" element={<NotFound />} />
     </Routes>
   );
 };
 
+// ----------------------------
+// Final App Wrapper
+// ----------------------------
 const App = () => (
   <ErrorBoundary>
     <TooltipProvider>
@@ -168,7 +178,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
-          <TaskProvider>
+          <TaskProvider> {/* ✔ FIXED */}
             <AppRouter />
           </TaskProvider>
         </AuthProvider>

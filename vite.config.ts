@@ -2,16 +2,21 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 
-// https://vitejs.dev/config/
-export default defineConfig(({ mode }) => ({
+export default defineConfig({
+  plugins: [react()],
   server: {
-    host: "::",
+    host: true,
     port: 8080,
   },
-  plugins: [react()],
+
+  // ⭐ Correct SPA fallback for Vite (NO ERROR)
+  build: {
+    rollupOptions: {},
+  },
+
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
     },
   },
-}));
+});

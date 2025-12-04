@@ -45,8 +45,17 @@ export interface TaskFilters {
 
 // Task service methods
 export const taskService = {
-  // Get all tasks with filters
-  getTasks: async (filters: TaskFilters = {}): Promise<TasksResponse> => {
+getAllTasks: async (): Promise<{ tasks: Task[] }> => {
+  try {
+    return await api.get<{ tasks: Task[] }>("/tasks/all");
+  } catch (error) {
+    console.error("Failed to fetch all tasks:", error);
+    throw error;
+  }
+},
+
+// Get all tasks with filters
+getTasks: async (filters: TaskFilters = {}): Promise<TasksResponse> => {
     try {
       const queryParams = new URLSearchParams();
 
@@ -76,16 +85,15 @@ export const taskService = {
   },
 
   // Get tasks assigned to a specific user
-  getTasksByUser: async (userId: string): Promise<Task[]> => {
-    try {
-      const response = await taskService.getTasks({ assignedTo: userId });
-      return response.tasks;
-    } catch (error) {
-      console.error(`Failed to fetch tasks for user ${userId}:`, error);
-      throw error;
-    }
-  },
-
+getTasksByUser: async (userId: string): Promise<Task[]> => {
+  try {
+    const response = await api.get<{ tasks: Task[] }>("/tasks/my");
+    return response.tasks;
+  } catch (error) {
+    console.error("Failed to fetch user tasks:", error);
+    throw error;
+  }
+},
   // Get single task by ID
   getTaskById: async (taskId: string): Promise<Task> => {
     try {
@@ -147,7 +155,7 @@ export const taskService = {
     statusData: UpdateTaskStatusRequest,
   ): Promise<Task> => {
     try {
-      return await api.patch<Task>(`/tasks/${taskId}/status`, statusData);
+      return await api.put<Task>(`/tasks/${taskId}/status`, statusData);
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.status === 404) {
@@ -166,8 +174,9 @@ export const taskService = {
   // Assign task to user
   assignTask: async (taskId: string, userId: string): Promise<Task> => {
     try {
-      return await api.patch<Task>(`/tasks/${taskId}/assign`, {
-        assignedTo: userId,
+      return await api.post<Task>(`/tasks/assign`, {
+        taskId,
+        userId,
       });
     } catch (error) {
       if (error instanceof ApiError) {
@@ -253,7 +262,7 @@ export const notificationService = {
   // Mark notification as read
   markNotificationRead: async (notificationId: string): Promise<void> => {
     try {
-      await api.patch(`/notifications/${notificationId}/read`);
+      await api.put(`/notifications/${notificationId}/read`);
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) {
         throw new Error("Notification not found");
@@ -265,7 +274,7 @@ export const notificationService = {
   // Mark all notifications as read for a user
   markAllNotificationsRead: async (userId: string): Promise<void> => {
     try {
-      await api.patch(`/notifications/read-all?userId=${userId}`);
+      await api.put(`/notifications/read-all?userId=${userId}`);
     } catch (error) {
       console.error("Failed to mark all notifications as read:", error);
       throw error;
@@ -336,7 +345,7 @@ export const remarkService = {
     response: string,
   ): Promise<Remark> => {
     try {
-      return await api.patch<Remark>(`/remarks/${remarkId}/respond`, {
+      return await api.put<Remark>(`/remarks/${remarkId}/respond`, {
         response,
       });
     } catch (error) {
